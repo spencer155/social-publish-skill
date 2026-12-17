@@ -9,7 +9,9 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 
 // 统一的临时素材 / 降级截图目录：URL 下载的素材与查找失败的截图都放这里，用完可清理
-export const TMP_DIR = join(homedir(), ".workbuddy", "social-publish-tmp"); export const LEGACY_TMP_DIR = join(homedir(), ".workbuddy", "douyin-publish-tmp");
+// 新目录为 social-publish-tmp；旧目录 douyin-publish-tmp 仅作兼容读取，不再写入。
+export const TMP_DIR = join(homedir(), ".workbuddy", "social-publish-tmp");
+export const LEGACY_TMP_DIR = join(homedir(), ".workbuddy", "douyin-publish-tmp");
 
 export function ensureTmpDir() {
   mkdirSync(TMP_DIR, { recursive: true });
