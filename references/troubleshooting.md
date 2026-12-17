@@ -47,7 +47,7 @@
 ## 安全约定（文件 / 控件 / 发布）
 
 - **本地文件永不删**：四个脚本都只读用户传入的路径（`existsSync` + `statSync` 校验），源码里没有任何 `unlink`/`rmSync`。用户本地文件永远不动。
-- **URL 下载的素材只是临时保留**：从网址下载的图片/视频统一放进 `~/.workbuddy/social-publish-tmp/`（旧目录 `~/.workbuddy/douyin-publish-tmp/` 仍兼容读取）`。`cleanup.mjs` 默认只列清单不改动；用户明确同意后 `--confirm` 把文件移入 `~/.Trash`（可恢复，绝不永久删除）；`--all` 连降级截图一起清。
+- **URL 下载的素材只是临时保留**：从网址下载的图片/视频统一放进 `~/.workbuddy/social-publish-tmp/`（旧目录 `~/.workbuddy/douyin-publish-tmp/` 仍兼容读取）。`cleanup.mjs` 默认只列清单不改动；用户明确同意后 `--confirm` 把文件移入 `~/.Trash`（可恢复，绝不永久删除）；`--all` 连降级截图一起清。
 - **上传控件**：一律按 DOM 节点查找，等价 Playwright `set_input_files`，不点系统文件对话框、不发模拟按键。
   - 多策略入口：`fallback.mjs` 的 `findFileInputMulti(cdp, acceptHint)`（精确 accept → 放宽 → shadow DOM 穿透，跨 frame）拿到 `backendNodeId` → `DOM.setFileInputFiles`。
   - 普通控件：`findElementMulti(cdp, {selectors, texts, placeholders})`（CSS → 精确文本 → 包含文本 → placeholder，跨 frame，坐标含 iframe 偏移）。
