@@ -226,7 +226,7 @@ export class CDP {
             const text = (el.innerText || el.value || el.placeholder || el.getAttribute('aria-label') || el.title || '').trim().slice(0, 60);
             let sel = el.tagName.toLowerCase();
             if (el.id) sel += '#' + el.id;
-            else if (typeof el.className === 'string' && el.className.trim()) sel += '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.');
+            else if (typeof el.className === 'string' && el.className.trim()) sel += '.' + el.className.trim().split(new RegExp(String.fromCharCode(92) + 's+')).slice(0, 2).join('.');
             return {
               tag: el.tagName.toLowerCase(),
               text,
