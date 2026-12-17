@@ -1,6 +1,8 @@
-# douyin-publish-skill
+# social-publish-skill
 
 抖音 / 微信视频号半自动发布 Skill，适配 WorkBuddy。把本地图片或视频上传到创作者中心，自动填写标题和描述，**默认停在发布前等待人工确认**。
+
+> 旧仓库名 `douyin-publish-skill`、旧 Skill 名 `douyin-publish` 已迁移到 `social-publish`；GitHub 旧仓库地址会自动跳转到新地址，旧的本地入口保留为兼容说明。浏览器登录 profile 仍用历史路径 `~/.workbuddy/douyin-profile`，避免重新扫码。
 
 支持四种组合：
 
@@ -30,17 +32,17 @@
 
 ```bash
 mkdir -p ~/.workbuddy/skills
-git clone https://github.com/spencer155/douyin-publish-skill.git ~/.workbuddy/skills/douyin-publish
+git clone https://github.com/spencer155/social-publish-skill.git ~/.workbuddy/skills/social-publish
 ```
 
 然后**完全退出并重新打开 WorkBuddy**，技能自动生效。
 
-也可以直接下载 ZIP，解压后把 `douyin-publish` 文件夹放到 `~/.workbuddy/skills/` 下。
+也可以直接下载 ZIP，解压后把 `social-publish` 文件夹放到 `~/.workbuddy/skills/` 下。
 
 放好后应能看到：
 
 ```text
-~/.workbuddy/skills/douyin-publish/SKILL.md
+~/.workbuddy/skills/social-publish/SKILL.md
 ```
 
 ## 使用方式
@@ -61,7 +63,7 @@ git clone https://github.com/spencer155/douyin-publish-skill.git ~/.workbuddy/sk
 所有命令在 `scripts/` 目录下执行：
 
 ```bash
-cd ~/.workbuddy/skills/douyin-publish/scripts
+cd ~/.workbuddy/skills/social-publish/scripts
 
 # 1) 确保浏览器就绪并登录
 bash node.sh ensure.mjs           # 抖音
@@ -95,7 +97,7 @@ bash node.sh image.mjs --images "图1.png" --title "标题" --publish
 ## 安全约定
 
 - **本地文件永不删除**：四个发布脚本只读用户传入的路径，不调用 `unlink` / `rmSync`。
-- **URL 素材只是临时保留**：下载到 `~/.workbuddy/douyin-publish-tmp/`。运行 `bash node.sh cleanup.mjs` 先看清单，用户确认后加 `--confirm` 才移入废纸篓；`--all` 连降级截图一起清。
+- **URL 素材只是临时保留**：下载到 `~/.workbuddy/social-publish-tmp/`；旧目录 `~/.workbuddy/douyin-publish-tmp/` 仍会被兼容清理。运行 `bash node.sh cleanup.mjs` 先看清单，用户确认后加 `--confirm` 才移入废纸篓；`--all` 连降级截图一起清。
 - **控件一律按 DOM 查找**：不点系统文件框、不模拟快捷键。找不到时先多策略 DOM 降级，仍失败则截图 + 导出当前视口可点击元素坐标，以退出码 9 停止。
 - **发布前必须确认**：默认只上传填写，不点发布。`click.mjs` 对文本精确等于「发布/发表」的最终按钮强制要求 `--confirm-publish`，防止视觉降级绕过确认。
 
