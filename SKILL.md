@@ -1,10 +1,13 @@
 ---
-name: douyin-publish
+name: social-publish
 description: 发布内容到抖音或微信视频号创作者中心。当用户要求"发抖音图文""发布图文笔记""把图片发到抖音""发抖音视频""上传视频到抖音""发视频号""发布到微信视频号""把视频发视频号""发视频号图文""微信图文/图片动态"或任何向抖音/视频号账号发布图文/视频内容的需求时使用。自动管理一个隔离的、已登录的浏览器实例，上传图片或视频、填写标题和描述；默认停在发布前等待用户确认，确认后才真正发布。
 agent_created: true
 ---
 
-# 抖音 / 微信视频号发布
+# social-publish · 抖音 / 微信视频号发布
+
+> 旧名 `douyin-publish` 已迁移到本 Skill；旧的 `~/.workbuddy/skills/douyin-publish/` 仅作为兼容入口保留。
+> 浏览器登录 profile 继续使用历史路径 `~/.workbuddy/douyin-profile`，避免已有登录态失效。
 
 ## 用途
 
@@ -132,7 +135,7 @@ bash node.sh wechat-image.mjs --images "..." --title "..." --publish
 - 用户给出图片/视频 URL 时，先用 `curl -L` 下载到本地（存工作区，避免中文文件名，必要时改名），
   再传给 `--images`（图）或 `--video`（视频）。
 - 标题/描述缺失时先向用户询问，不要臆造。
-- **本地文件永不删；URL 素材只是临时保留**：脚本只读用户给的路径，从不 `unlink`/`rm`，用户本地文件永远不动。从网址下载的素材一律存到统一临时目录 `~/.workbuddy/douyin-publish-tmp/`，属**临时保留**。清理时先跑 `bash node.sh cleanup.mjs` 看清单，用户明确同意后再加 `--confirm` 移入废纸篓（`--all` 连降级截图一起清）；绝不永久删除。
+- **本地文件永不删；URL 素材只是临时保留**：脚本只读用户给的路径，从不 `unlink`/`rm`，用户本地文件永远不动。从网址下载的素材一律存到统一临时目录 `~/.workbuddy/social-publish-tmp/`，属**临时保留**；旧目录 `~/.workbuddy/douyin-publish-tmp/` 仍会被清理脚本兼容读取。清理时先跑 `bash node.sh cleanup.mjs` 看清单，用户明确同意后再加 `--confirm` 移入废纸篓（`--all` 连降级截图一起清）；绝不永久删除。
 - **上传控件的查找与失败处理（分层降级）**：全部按 DOM 节点找，不点系统文件框、不模拟快捷键。
   - 第 ① 层 多策略 DOM：精确 selector → 放宽 accept → 文本/placeholder 匹配 → shadow DOM 穿透，跨所有 frame（`fallback.mjs` 的 `findFileInputMulti` / `findElementMulti`）。
   - 第 ② 层 视觉兜底：全部失败后 `visualFallback()` 截整页图 + 导出「当前视口内可见可点击元素的文本 + 全局坐标」JSON 到临时目录，打印路径并以退出码 9 结束（此时未上传、未发布）。agent 必须用 present_files 展示截图给用户/自己看图识别。
