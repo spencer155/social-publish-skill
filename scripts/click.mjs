@@ -10,10 +10,10 @@
 //         即 AI 已向用户展示内容并获得明确同意；否则拒绝点击。
 //         "发表视频 / 发表图文 / 发布图文 tab" 属于入口按钮，不触发该锁。
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CDP, findPageTab, CDP_PORT } from "./cdp.mjs";
-import { findElementMulti, TMP_DIR } from "./fallback.mjs";
+import { findElementMulti, TMP_DIR, LEGACY_TMP_DIR } from "./fallback.mjs";
 
 function parseArgs(argv) {
   const o = { x: null, y: null, text: "", selector: "", target: "douyin.com", confirm: false, list: false };
@@ -36,9 +36,16 @@ const log = (m) => console.log("[click] " + m);
 // --list：读最近的降级 dump，按坐标列出可点击元素，便于 AI 不看图也能定位
 if (args.list) {
   try {
-    const files = readdirSync(TMP_DIR).filter((f) => /^fallback-.*\.json$/.test(f)).sort();
-    if (!files.length) { console.log("[click] 暂无降级 dump，先跑发布脚本触发降级或先截图。"); process.exit(0); }
-    const latest = join(TMP_DIR, files[files.length - 1]);
+    const candidates = [TMP_DIR, LEGACY_TMP_DIR].filter(existsSync).flatMap((dir) =>
+      readdirSync(dir).filter((f) => /^fallback-.*\.json$/.test(f)).map((f) => {
+        const p = join(dir, f);
+        let mtime = 0;
+        try { mtime = statSync(p).mtimeMs; } catch {}
+        return { path: p, mtime };
+      })
+    ).sort((a, b) => a.mtime - b.mtime);
+    if (!candidates.length) { console.log("[click] 暂无降级 dump，先跑发布脚本触发降级或先截图。"); process.exit(0); }
+    const latest = candidates[candidates.length - 1].path;
     const dump = JSON.parse(readFileSync(latest, "utf8"));
     console.log("[click] 来源: " + latest + "  URL: " + dump.url);
     for (const it of dump.clickables || []) {
