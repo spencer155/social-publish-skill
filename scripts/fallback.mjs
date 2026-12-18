@@ -66,8 +66,11 @@ export async function findFileInputMulti(cdp, acceptHint = "") {
 // ① 多策略找普通控件（按钮 / 输入框 / 编辑区）：CSS 选择器 → 精确文本 → 包含文本 → placeholder。
 // 返回 { frameId, x, y, text, disabled } 或 null。坐标为含 iframe 偏移的全局视口坐标。
 export async function findElementMulti(cdp, opts = {}) {
-  const { selectors = [], texts = [], placeholders = [], visibleOnly = true } = opts;
+  const { selectors = [], texts = [], placeholders = [], visibleOnly = true, rootSelector = "" } = opts;
   const expr = `(() => {
+    // rootSelector：把查找限定在某个容器内（如封面弹窗 div.dy-creator-content-modal），
+    // 避免命中页面上同名的其它按钮；容器不存在时退化为整个 document。
+    const root = ${rootSelector ? `document.querySelector(${JSON.stringify(rootSelector)}) || document` : `document`};
     const vis = (el) => ${visibleOnly
       ? `(() => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; })()`
       : `true`};
@@ -75,9 +78,9 @@ export async function findElementMulti(cdp, opts = {}) {
     const texts = ${JSON.stringify(texts)};
     const phs = ${JSON.stringify(placeholders)};
     let el = null;
-    for (const s of css) { try { const e = document.querySelector(s); if (e && vis(e)) { el = e; break; } } catch {} }
+    for (const s of css) { try { const e = root.querySelector(s); if (e && vis(e)) { el = e; break; } } catch {} }
     if (!el && texts.length) {
-      const cands = [...document.querySelectorAll('button,a,[role=button],div,span')];
+      const cands = [...root.querySelectorAll('button,a,[role=button],div,span')];
       for (const t of texts) {
         const hit = cands.find(e => (e.innerText || '').trim() === t && vis(e))
                  || cands.find(e => (e.innerText || '').trim().includes(t) && vis(e));
@@ -86,7 +89,7 @@ export async function findElementMulti(cdp, opts = {}) {
     }
     if (!el && phs.length) {
       for (const p of phs) {
-        const hit = [...document.querySelectorAll('input,textarea')].find(e => (e.placeholder || '').includes(p) && vis(e));
+        const hit = [...root.querySelectorAll('input,textarea')].find(e => (e.placeholder || '').includes(p) && vis(e));
         if (hit) { el = hit; break; }
       }
     }
