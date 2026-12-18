@@ -17,6 +17,7 @@
 - **不用系统文件框**：通过 CDP `DOM.setFileInputFiles` 直接给 `<input type=file>` 塞文件，等价于 Playwright 的 `set_input_files`。
 - **登录态持久**：独立 Chrome 实例 + 持久 profile（默认 `~/.workbuddy/douyin-profile`），扫码一次，长期复用；不影响日常浏览器。
 - **跨域 iframe 穿透**：视频号编辑器在 OOPIF 内，通过 `objectId → backendNodeId` 穿透设置文件。
+- **视频自定义封面**：`--cover` 给抖音/视频号视频上传本地封面图，避开抖音 AI 参考图槽位；封面可选、失败不阻断发布。
 - **分层降级**：多策略 DOM 查找 → 截图 + 可点击元素坐标清单 → 按坐标/文本点击。
 - **发布安全锁**：默认不发布；只有显式 `--publish` 才点发布按钮，视觉降级点击也同样要求确认。
 
@@ -71,9 +72,9 @@ bash node.sh ensure-wechat.mjs    # 视频号
 
 # 2) 上传并填写（默认不发布）
 bash node.sh image.mjs --images "图1.png" "图2.png" --title "标题" --note "正文"
-bash node.sh video.mjs --video "视频.mp4" --title "标题" --note "描述"
+bash node.sh video.mjs --video "视频.mp4" --title "标题" --note "描述" --cover "封面图.png"
 bash node.sh wechat-image.mjs --images "图1.png" --title "标题" --note "描述"
-bash node.sh wechat.mjs --video "视频.mp4" --title "标题" --note "描述"
+bash node.sh wechat.mjs --video "视频.mp4" --title "标题" --note "描述" --cover "封面图.png"
 
 # 3) 人工确认后，才加 --publish 重跑同一条命令
 bash node.sh image.mjs --images "图1.png" --title "标题" --publish
@@ -89,6 +90,7 @@ bash node.sh image.mjs --images "图1.png" --title "标题" --publish
 | `--note <文本>` / `--notef <文件>` | 正文/描述 |
 | `--tags a,b` | 话题标签，逗号分隔 |
 | `--short <文本>` | 视频号视频短标题（6~16 字） |
+| `--cover <路径>` / `--thumbnail` | 视频自定义封面的本地图片路径，可选；不传用平台默认封面 |
 | `--cdp-port <端口>` | CDP 端口，默认 9222 |
 | `--publish` | 真正点击发布；不加则停在发布前 |
 
@@ -99,6 +101,7 @@ bash node.sh image.mjs --images "图1.png" --title "标题" --publish
 - **本地文件永不删除**：四个发布脚本只读用户传入的路径，不调用 `unlink` / `rmSync`。
 - **URL 素材只是临时保留**：下载到 `~/.workbuddy/social-publish-tmp/`；旧目录 `~/.workbuddy/douyin-publish-tmp/` 仍会被兼容清理。运行 `bash node.sh cleanup.mjs` 先看清单，用户确认后加 `--confirm` 才移入废纸篓；`--all` 连降级截图一起清。
 - **控件一律按 DOM 查找**：不点系统文件框、不模拟快捷键。找不到时先多策略 DOM 降级，仍失败则截图 + 导出当前视口可点击元素坐标，以退出码 9 停止。
+- **封面可选、失败不发布**：`--cover` 设置失败只降级截图 + 醒目提示，不抛异常、不自动发布，仍停在发布前；已填好的标题/描述不丢失。
 - **发布前必须确认**：默认只上传填写，不点发布。`click.mjs` 对文本精确等于「发布/发表」的最终按钮强制要求 `--confirm-publish`，防止视觉降级绕过确认。
 
 ## 目录结构
@@ -115,6 +118,7 @@ scripts/video.mjs           抖音视频
 scripts/wechat-image.mjs    视频号图文
 scripts/wechat.mjs          视频号视频
 scripts/cdp.mjs             零依赖 CDP 客户端
+scripts/cover.mjs           视频封面设置（抖音/视频号，失败返回原因不阻断）
 scripts/fallback.mjs        多策略 DOM 降级 + 截图/坐标清单
 scripts/click.mjs           按坐标/文本兜底点击（发布需确认）
 scripts/cleanup.mjs         临时素材清理（进废纸篓）
