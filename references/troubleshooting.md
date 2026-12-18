@@ -43,6 +43,11 @@
 17. **CDP 命令必须有超时**：弹窗阻塞时 `Runtime.evaluate` 会永久 pending，脚本静默挂死。`cdp.mjs` 的 `send()` 默认 20s 超时（`CDP_TIMEOUT_MS` 可覆盖），失败明确报错退出，绝不靠自动关弹窗去解锁 —— 那可能误确认发表。
 18. **截图识别按钮的落地方式**：零依赖 Node 不能自己做 OCR/视觉识别，所以降级做成"机器截图 + AI 看图"：`visualFallback()` 截整页图并 dump 可点击元素的 `{text, x, y, disabled, frameId}`，AI 看截图后用 `click.mjs --x/--y` 或 `--text` 点击。坐标清单只保留**当前视口内**可见元素（`r.right>0 && r.bottom>0 && r.left<innerWidth && r.top<innerHeight`，再加 iframe 偏移），否则会出现 `-139707` 这类滚动区外元素误导定位。视口外的按钮用 `--text`，让 `findElementMulti` 内部先 `scrollIntoView` 再算坐标。
 19. **降级点击发布按钮必须加锁**：`click.mjs` 中 `FINAL_PUBLISH = /^(发布|发表)$/`，无 `--confirm-publish` 直接 `exit 2`；入口按钮（发表视频/发表图文/发布图文 tab）不受限。否则视觉降级会成为绕过发布确认的后门。
+20. **封面弹窗有两个 file input，必须选对**：抖音 `div.dy-creator-content-modal` 内，左侧「AI 生成参考图」和帧选择区「上传封面」各有 `input.semi-upload-hidden-input`，还各带一个 `-replace` 兄弟。若用 `.first` 会塞进 AI 参考图槽 → 真封面没设上、检测一直转、「完成」永远 disabled。正确做法：按 `.semi-upload:has(.semi-upload-drag-area-main-text) input.semi-upload-hidden-input` 精确定位帧选择区那个，取不到再退而求其次取最后一个。
+21. **封面区要先 hover 才出现入口**：抖音封面区默认只显示图，hover 后浮现「编辑封面/选择封面/设置封面」文字；且抖音自定义组件对普通 `click()` 常静默无效，需用真实鼠标事件（CDP `Input.dispatchMouseEvent`）并校验弹窗是否真出现，失败重试。
+22. **封面「完成」解禁 + 二次确认**：抖音封面图上传后需等图片处理（约 3s），「完成」按钮在 `semi-button-disabled` 期间点击无效，要轮询到解禁；点「完成」后可能再弹「确定完成？」二次确认（`.semi-modal-content` 里的确定/仍然完成），要处理并校验弹窗真正关闭才返回成功。
+23. **视频号封面是 4:3 横版动态封面**：入口 `div.horizontal-cover-wrap`，弹窗 `div.weui-desktop-dialog` 标题含「编辑视频号动态封面」；上传 input 在 `.single-cover-uploader-wrap input[type=file]`；点「确认」后可能弹「裁剪封面图」要再点「确定」。用 backendNodeId 穿透 iframe 设置文件。
+24. **封面失败不阻断发布闸**：`--cover` 是可选项，设置失败只降级截图 + 醒目提示，不抛异常、不自动发布，仍停在发布前——因为封面失败不该连带丢掉已填好的标题/描述；由 agent/用户看图后决定手动设置还是忽略。
 
 ## 安全约定（文件 / 控件 / 发布）
 
@@ -89,6 +94,10 @@
 **视频（抖音）**
 - 上传输入框：`input[type=file][accept*=video]`
 - 标题框：`input[placeholder*="填写作品标题"]`（另有"请输入付费场景下的视频标题"需排除）
+- 封面区：`[class*="cover-"] img`（hover 后浮现「编辑封面/选择封面/设置封面」）
+- 封面弹窗：`div.dy-creator-content-modal`
+- 封面上传 input（真封面，避开 AI 参考图）：`.semi-upload:has(.semi-upload-drag-area-main-text) input.semi-upload-hidden-input`
+- 封面完成按钮：弹窗内 textContent 精确等于「完成」，禁用时 class 含 `semi-button-disabled`
 
 **视频号（`wechat.mjs`，编辑器在 `micro/content/post/create` iframe 内）**
 - 上传页：`/platform/post/create`（create）；首页 `/platform`
@@ -97,6 +106,9 @@
 - 短标题：`input[placeholder="填写短标题有机会获得更多流量"]`
 - 发表按钮：`button` 中 textContent 精确等于"发表"（`div.form-btns button`）
 - 遮挡弹窗：`.changeAccount-dialog` / `.common-dialog` / `.mask`（脚本会尝试关闭）
+- 封面入口：`div.horizontal-cover-wrap`（4:3 动态封面）；弹窗 `div.weui-desktop-dialog` 标题含「编辑视频号动态封面」
+- 封面上传 input：`.single-cover-uploader-wrap input[type=file]`（backendNodeId 穿透 iframe）
+- 封面确认：弹窗内「确认」→ 可能再弹「确定」（裁剪封面图）
 - 成功判定：URL 不再含 `/post/create`
 - 发表视频入口（被弹回首页时）：iframe 内 textContent="发表视频" 的 `button.weui-desktop-btn`（需真实鼠标事件点击，坐标加 iframe 偏移）
 
