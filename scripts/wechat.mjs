@@ -8,13 +8,14 @@
 
 import { CDP, findPageTab, sleep } from "./cdp.mjs";
 import { findFileInputMulti, findElementMulti, visualFallback } from "./fallback.mjs";
+import { setWechatCover } from "./cover.mjs";
 import { existsSync, readFileSync } from "node:fs";
 
 const HOME_URL = "https://channels.weixin.qq.com/platform";
 const CREATE_URL = "https://channels.weixin.qq.com/platform/post/create";
 
 function parseArgs(argv) {
-  const o = { video: "", title: "", note: "", short: "", tags: [], publish: false, cdpPort: 9222 };
+  const o = { video: "", title: "", note: "", short: "", tags: [], cover: "", publish: false, cdpPort: 9222 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--video") o.video = argv[++i] || "";
@@ -23,6 +24,7 @@ function parseArgs(argv) {
     else if (a === "--notef") { const f = argv[++i]; o.note = f && existsSync(f) ? readFileSync(f, "utf8") : ""; }
     else if (a === "--short") o.short = argv[++i] || "";
     else if (a === "--tags") o.tags = (argv[++i] || "").split(",").filter(Boolean);
+    else if (a === "--cover" || a === "--thumbnail") o.cover = argv[++i] || "";
     else if (a === "--publish") o.publish = true;
     else if (a === "--cdp-port") o.cdpPort = Number(argv[++i] || 9222);
   }
@@ -34,10 +36,11 @@ process.env.CDP_PORT = String(args.cdpPort);
 const log = (m) => console.log("[wechat] " + m);
 
 if (!args.video) {
-  console.error("用法: node.sh wechat.mjs --video <视频路径> --title <标题> [--note 描述] [--short 短标题] [--tags a,b] [--publish]");
+  console.error("用法: node.sh wechat.mjs --video <视频路径> --title <标题> [--note 描述] [--short 短标题] [--tags a,b] [--cover 封面图] [--publish]");
   process.exit(1);
 }
 if (!existsSync(args.video)) { console.error("视频不存在:", args.video); process.exit(1); }
+if (args.cover && !existsSync(args.cover)) { console.error("封面图不存在:", args.cover); process.exit(1); }
 
 // 视频号用独立标签（channels.weixin.qq.com），新建时导航到首页
 const tab = await findPageTab("channels.weixin.qq.com", HOME_URL);
@@ -168,6 +171,20 @@ try {
         })()`);
         if (ok) { log("短标题已填: " + args.short); break; }
       } catch {}
+    }
+  }
+
+  // 6.5 可选封面（--cover）：在发表前设置；失败只降级截图提示，不阻断发表闸、不自动发表
+  if (args.cover) {
+    log("设置视频号封面: " + args.cover);
+    let r;
+    try { r = await setWechatCover(cdp, args.cover); }
+    catch (e) { r = { ok: false, reason: e.message }; }
+    if (r.ok) {
+      log("✅ 封面已设置");
+    } else {
+      log("⚠️ 封面设置失败: " + r.reason + "（封面为可选项，视频仍停在发表前；可截图后手动设置）");
+      await visualFallback(cdp, "wx-video-cover", "视频号封面设置失败: " + r.reason);
     }
   }
 
