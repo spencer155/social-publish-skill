@@ -8,10 +8,11 @@
 
 import { CDP, findPageTab, sleep } from "./cdp.mjs";
 import { findFileInputMulti, findElementMulti, visualFallback } from "./fallback.mjs";
+import { setDouyinCover } from "./cover.mjs";
 import { existsSync, readFileSync } from "node:fs";
 
 function parseArgs(argv) {
-  const o = { video: "", title: "", note: "", tags: [], publish: false, cdpPort: 9222 };
+  const o = { video: "", title: "", note: "", tags: [], cover: "", publish: false, cdpPort: 9222 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--video") o.video = argv[++i] || "";
@@ -19,6 +20,7 @@ function parseArgs(argv) {
     else if (a === "--note") o.note = argv[++i] || "";
     else if (a === "--notef") { const f = argv[++i]; o.note = f && existsSync(f) ? readFileSync(f, "utf8") : ""; }
     else if (a === "--tags") o.tags = (argv[++i] || "").split(",").filter(Boolean);
+    else if (a === "--cover" || a === "--thumbnail") o.cover = argv[++i] || "";
     else if (a === "--publish") o.publish = true;
     else if (a === "--cdp-port") o.cdpPort = Number(argv[++i] || 9222);
   }
@@ -30,10 +32,11 @@ process.env.CDP_PORT = String(args.cdpPort);
 const log = (m) => console.log("[douyin-video] " + m);
 
 if (!args.video) {
-  console.error("用法: node.sh video.mjs --video <视频路径> --title <标题> [--note 描述] [--tags a,b] [--publish]");
+  console.error("用法: node.sh video.mjs --video <视频路径> --title <标题> [--note 描述] [--tags a,b] [--cover 封面图] [--publish]");
   process.exit(1);
 }
 if (!existsSync(args.video)) { console.error("视频不存在:", args.video); process.exit(1); }
+if (args.cover && !existsSync(args.cover)) { console.error("封面图不存在:", args.cover); process.exit(1); }
 
 const tab = await findPageTab("douyin.com");
 const cdp = await CDP.connect(tab.webSocketDebuggerUrl);
@@ -113,6 +116,20 @@ try {
     log(ok ? "描述已填" : "未找到描述框，描述未填");
   }
   await sleep(1000);
+
+  // 5.5 可选封面（--cover）：在发布前设置；失败只降级截图提示，不阻断发布闸、不自动发布
+  if (args.cover) {
+    log("设置视频封面: " + args.cover);
+    let r;
+    try { r = await setDouyinCover(cdp, args.cover); }
+    catch (e) { r = { ok: false, reason: e.message }; }
+    if (r.ok) {
+      log("✅ 封面已设置");
+    } else {
+      log("⚠️ 封面设置失败: " + r.reason + "（封面为可选项，视频仍停在发布前；可截图后手动设置）");
+      await visualFallback(cdp, "dy-video-cover", "抖音封面设置失败: " + r.reason);
+    }
+  }
 
   // 6. 定位发布按钮：DOM → 多策略降级 → 截图兜底（等转码完成期间反复找）
   let btn = { found: false };
